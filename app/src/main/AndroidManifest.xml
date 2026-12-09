@@ -20,7 +20,7 @@
         </activity>
 
         <service
-            android:name=".SmartInputMethodService"
+            android:name=".ime.SmartInputMethodService"
             android:exported="true"
             android:label="Smart Keyboard Piizx"
             android:permission="android.permission.BIND_INPUT_METHOD">
