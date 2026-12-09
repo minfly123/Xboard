@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -46,12 +47,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.smartkeyboard.R
 import com.example.smartkeyboard.model.ClipboardEntry
 import kotlinx.coroutines.delay
 import java.net.URLEncoder
@@ -220,10 +223,33 @@ fun KeyboardPanelView(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { screen = PanelScreen.INFO_LICENSE }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_xboard_logo),
+                            contentDescription = "Logo Xboard",
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Xboard",
+                            color = theme.textColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    VerticalSeparator(theme.subTextColor)
                     ToolbarQuickText("AI", theme.textColor) { screen = PanelScreen.AI }
                     VerticalSeparator(theme.subTextColor)
                     ToolbarQuickText("Klip", theme.textColor) { screen = PanelScreen.CLIPBOARD }
@@ -233,7 +259,7 @@ fun KeyboardPanelView(
             } else {
                 Text(
                     text = when (screen) {
-                        PanelScreen.MENU -> "Menu Fitur Piizx"
+                        PanelScreen.MENU -> "Menu Fitur Xboard"
                         PanelScreen.AI -> "Asisten AI Groq"
                         PanelScreen.CLIPBOARD -> "Papan Klip (${clipboardEntries.size})"
                         PanelScreen.GOOGLE_PANEL -> "Google Panel"
@@ -634,21 +660,33 @@ fun KeyboardPanelView(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Smart Keyboard Piizx • v1.0",
-                            color = theme.textColor,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_xboard_logo),
+                                contentDescription = "Logo Xboard",
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                            )
+                            Text(
+                                text = "Xboard • v1.0",
+                                color = theme.textColor,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         HorizontalDivider(color = theme.keyBg)
                         Text(
-                            text = "Aplikasi ini merupakan perangkat lunak berbayar dan dibuat secara eksklusif oleh Piizx.",
+                            text = "Xboard merupakan perangkat lunak berbayar dan dibuat secara eksklusif oleh Piizx.",
                             color = theme.textColor,
                             fontSize = 12.sp,
                             lineHeight = 17.sp
                         )
                         Text(
-                            text = "PERINGATAN HAK CIPTA:\nDilarang keras memperjualbelikan kembali, menggandakan, memodifikasi untuk dijual, atau mendistribusikan ulang aplikasi ini dalam bentuk apa pun tanpa izin resmi dari Piizx.",
+                            text = "PERINGATAN HAK CIPTA:\nDilarang keras memperjualbelikan kembali, menggandakan, memodifikasi untuk dijual, atau mendistribusikan ulang Xboard dalam bentuk apa pun tanpa izin resmi dari Piizx.",
                             color = Color(0xFFFCA5A5),
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
