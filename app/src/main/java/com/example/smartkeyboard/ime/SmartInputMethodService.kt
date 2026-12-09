@@ -62,12 +62,30 @@ class SmartInputMethodService :
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
+    private fun attachOwners(view: View?) {
+        try {
+            var current: View? = view ?: window?.window?.decorView
+            while (current != null) {
+                current.setViewTreeLifecycleOwner(this)
+                current.setViewTreeViewModelStoreOwner(this)
+                current.setViewTreeSavedStateRegistryOwner(this)
+                current = current.parent as? View
+            }
+            window?.window?.decorView?.let { decor ->
+                decor.setViewTreeLifecycleOwner(this)
+                decor.setViewTreeViewModelStoreOwner(this)
+                decor.setViewTreeSavedStateRegistryOwner(this)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         try {
             savedStateRegistryController.performAttach()
             savedStateRegistryController.performRestore(null)
-            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         } catch (_: Exception) {
         }
 
@@ -82,21 +100,32 @@ class SmartInputMethodService :
     }
 
     override fun onCreateInputView(): View {
-        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
-            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        try {
+            if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            }
+            if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            }
+        } catch (_: Exception) {
         }
-        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        }
+
+        attachOwners(null)
 
         return ComposeView(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            setViewTreeLifecycleOwner(this@SmartInputMethodService)
-            setViewTreeViewModelStoreOwner(this@SmartInputMethodService)
-            setViewTreeSavedStateRegistryOwner(this@SmartInputMethodService)
+            attachOwners(this)
+
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    attachOwners(v)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            })
 
             setContent {
                 KeyboardPanelView(
@@ -170,7 +199,7 @@ class SmartInputMethodService :
                     onCopyToSystemClipboard = { text ->
                         try {
                             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Piizx", text))
+                            cm?.setPrimaryClip(ClipData.newPlainText("Xboard", text))
                         } catch (_: Exception) {
                         }
                     },
@@ -213,6 +242,7 @@ class SmartInputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        attachOwners(inputView)
         try {
             if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -269,7 +299,13 @@ class SmartInputMethodService :
         } catch (_: Exception) {
         }
         try {
-            lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+            if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            }
+            if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            }
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         } catch (_: Exception) {
         }
         serviceScope.cancel()
