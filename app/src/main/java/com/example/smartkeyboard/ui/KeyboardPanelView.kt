@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -190,7 +189,7 @@ fun KeyboardPanelView(
         modifier = Modifier
             .fillMaxWidth()
             .background(theme.bg)
-            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 14.dp)
     ) {
         Row(
             modifier = Modifier
@@ -807,7 +806,7 @@ fun KeyboardPanelView(
             }
 
             PanelScreen.AI -> {
-                var prompt by remember { mutableStateOf("Rapikan kalimat ini agar lebih sopan") }
+                var prompt by remember { mutableStateOf("") }
                 var selectedModel by remember { mutableStateOf("openai/gpt-oss-20b") }
                 var resultText by remember { mutableStateOf("") }
                 var isLoading by remember { mutableStateOf(false) }
@@ -815,14 +814,14 @@ fun KeyboardPanelView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(235.dp)
                         .background(theme.surfaceBg, RoundedCornerShape(14.dp))
-                        .padding(10.dp),
+                        .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b").forEach { m ->
                             val isSelected = selectedModel == m
@@ -841,20 +840,90 @@ fun KeyboardPanelView(
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "Hapus",
+                            color = Color(0xFFF87171),
+                            fontSize = 10.sp,
+                            modifier = Modifier
+                                .clickable { prompt = ""; resultText = "" }
+                                .padding(horizontal = 4.dp)
+                        )
                     }
 
-                    OutlinedTextField(
-                        value = prompt,
-                        onValueChange = { prompt = it },
-                        singleLine = true,
+                    Surface(
+                        color = theme.keyBg,
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Text(
+                            text = if (prompt.isEmpty()) "Ketik perintah AI pakai papan tombol di bawah..." else prompt,
+                            color = if (prompt.isEmpty()) theme.subTextColor else theme.textColor,
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = !isLoading && prompt.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = theme.accentBg),
-                            onClick = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("Rapikan bahasa", "Terjemahkan ID", "Ringkas").forEach { preset ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(theme.modKeyBg)
+                                    .clickable { prompt = preset }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(preset, color = theme.textColor, fontSize = 10.sp)
+                            }
+                        }
+                    }
+
+                    if (resultText.isNotBlank()) {
+                        Surface(
+                            color = theme.bg,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = resultText,
+                                    color = theme.textColor,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (!isLoading) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Button(
+                                        onClick = {
+                                            onInsertText(resultText)
+                                            screen = PanelScreen.KEYBOARD
+                                        }
+                                    ) {
+                                        Text("Sisipkan", fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    MiniPanelKeyboard(
+                        theme = theme,
+                        actionLabel = if (isLoading) "..." else "Kirim AI",
+                        onChar = { prompt += it },
+                        onSpace = { prompt += " " },
+                        onBackspace = { if (prompt.isNotEmpty()) prompt = prompt.dropLast(1) },
+                        onAction = {
+                            if (!isLoading && prompt.isNotBlank()) {
                                 isLoading = true
                                 resultText = "Menghubungi Groq AI..."
                                 onAiPrompt(prompt, selectedModel) { reply ->
@@ -862,30 +931,7 @@ fun KeyboardPanelView(
                                     isLoading = false
                                 }
                             }
-                        ) {
-                            Text(
-                                text = if (isLoading) "Memproses..." else "Jalankan AI",
-                                color = theme.accentText,
-                                fontSize = 12.sp
-                            )
                         }
-
-                        if (resultText.isNotBlank() && !isLoading) {
-                            Button(onClick = {
-                                onInsertText(resultText)
-                                screen = PanelScreen.KEYBOARD
-                            }) {
-                                Text("Sisipkan", fontSize = 12.sp)
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = resultText,
-                        color = theme.textColor,
-                        fontSize = 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -897,39 +943,29 @@ fun KeyboardPanelView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
                         .background(theme.surfaceBg, RoundedCornerShape(14.dp))
                         .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        color = theme.keyBg,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text("Cari di Google...", fontSize = 12.sp) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = if (query.isEmpty()) "Ketik kata kunci Google pakai tombol di bawah..." else "Cari: $query",
+                            color = if (query.isEmpty()) theme.subTextColor else theme.textColor,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                         )
-                        Button(
-                            colors = ButtonDefaults.buttonColors(containerColor = theme.accentBg),
-                            onClick = {
-                                val q = query.trim()
-                                if (q.isNotEmpty()) {
-                                    targetUrl = "https://www.google.com/search?q=${URLEncoder.encode(q, "UTF-8")}"
-                                }
-                            }
-                        ) {
-                            Text("Cari", color = theme.accentText, fontSize = 12.sp)
-                        }
                     }
 
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
+                            .height(145.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color.White)
                     ) {
@@ -941,6 +977,20 @@ fun KeyboardPanelView(
                             }
                         )
                     }
+
+                    MiniPanelKeyboard(
+                        theme = theme,
+                        actionLabel = "Cari",
+                        onChar = { query += it },
+                        onSpace = { query += " " },
+                        onBackspace = { if (query.isNotEmpty()) query = query.dropLast(1) },
+                        onAction = {
+                            val q = query.trim()
+                            if (q.isNotEmpty()) {
+                                targetUrl = "https://www.google.com/search?q=${URLEncoder.encode(q, "UTF-8")}"
+                            }
+                        }
+                    )
                 }
             }
 
@@ -1021,6 +1071,123 @@ fun KeyboardPanelView(
                         Text("Buka Pengaturan Groq API Key", color = theme.textColor, fontSize = 12.sp)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPanelKeyboard(
+    theme: PiizxGboardTheme,
+    actionLabel: String,
+    onChar: (String) -> Unit,
+    onSpace: () -> Unit,
+    onBackspace: () -> Unit,
+    onAction: () -> Unit
+) {
+    val r1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+    val r2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+    val r3 = listOf("z", "x", "c", "v", "b", "n", "m")
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            r1.forEach { k ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(theme.keyBg)
+                        .clickable { onChar(k) }
+                ) {
+                    Text(k, color = theme.textColor, fontSize = 14.sp)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            r2.forEach { k ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(theme.keyBg)
+                        .clickable { onChar(k) }
+                ) {
+                    Text(k, color = theme.textColor, fontSize = 14.sp)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1.2f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(theme.modKeyBg)
+                    .clickable(onClick = onBackspace)
+            ) {
+                Text("⌫", color = theme.textColor, fontSize = 13.sp)
+            }
+            Row(
+                modifier = Modifier.weight(4.5f),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                r3.forEach { k ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(theme.keyBg)
+                            .clickable { onChar(k) }
+                    ) {
+                        Text(k, color = theme.textColor, fontSize = 13.sp)
+                    }
+                }
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1.6f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(theme.keyBg)
+                    .clickable(onClick = onSpace)
+            ) {
+                Text("Spasi", color = theme.subTextColor, fontSize = 11.sp)
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1.7f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(theme.accentBg)
+                    .clickable(onClick = onAction)
+            ) {
+                Text(
+                    text = actionLabel,
+                    color = theme.accentText,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
