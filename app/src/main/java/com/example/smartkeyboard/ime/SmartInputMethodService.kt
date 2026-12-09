@@ -48,6 +48,7 @@ class SmartInputMethodService :
 
     private lateinit var groqRepository: GroqRepository
     private val clipboardEntries = mutableStateListOf<ClipboardEntry>()
+    private var composeInputView: ComposeView? = null
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         captureCurrentClipboard()
@@ -113,6 +114,7 @@ class SmartInputMethodService :
         attachOwners(null)
 
         return ComposeView(this).apply {
+            composeInputView = this
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -242,7 +244,7 @@ class SmartInputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        attachOwners(inputView)
+        attachOwners(composeInputView)
         try {
             if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -293,6 +295,7 @@ class SmartInputMethodService :
     }
 
     override fun onDestroy() {
+        composeInputView = null
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.removePrimaryClipChangedListener(clipListener)
