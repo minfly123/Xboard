@@ -1,304 +1,1229 @@
-package com.example.smartkeyboard.ui
+package com.example.smartkeyboard
 
-import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.view.View
-import android.widget.Button
-import android.widget.HorizontalScrollView
-import android.widget.LinearLayout
-import android.widget.TextView
-import com.example.smartkeyboard.data.KeyboardTheme
+import android.annotation.SuppressLint
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 
-data class ThemePalette(
-    val background: Int,
-    val keyBg: Int,
-    val keyText: Int,
-    val accentBg: Int,
-    val statusText: Int
+private enum class PanelScreen {
+    KEYBOARD,
+    MENU,
+    AI,
+    CLIPBOARD,
+    GOOGLE_PANEL,
+    EMOJI,
+    THEME,
+    INFO_LICENSE
+}
+
+private enum class KeyPage {
+    LETTERS,
+    SYMBOLS_1,
+    SYMBOLS_2
+}
+
+private enum class ShiftMode {
+    OFF,
+    ONCE,
+    CAPS
+}
+
+private data class PiizxGboardTheme(
+    val name: String,
+    val bg: Color,
+    val surfaceBg: Color,
+    val keyBg: Color,
+    val modKeyBg: Color,
+    val accentBg: Color,
+    val accentText: Color,
+    val textColor: Color,
+    val subTextColor: Color
 )
 
-fun paletteFor(theme: KeyboardTheme): ThemePalette = when (theme) {
-    KeyboardTheme.DARK -> ThemePalette(
-        background = Color.parseColor("#121316"),
-        keyBg = Color.parseColor("#24262B"),
-        keyText = Color.parseColor("#F3F4F6"),
-        accentBg = Color.parseColor("#3B82F6"),
-        statusText = Color.parseColor("#9CA3AF")
+private val piizxThemes = listOf(
+    PiizxGboardTheme(
+        name = "Gboard Gelap",
+        bg = Color(0xFF191A1D),
+        surfaceBg = Color(0xFF23252A),
+        keyBg = Color(0xFF32353B),
+        modKeyBg = Color(0xFF26282D),
+        accentBg = Color(0xFFA8C7FA),
+        accentText = Color(0xFF062E6F),
+        textColor = Color(0xFFECEEF1),
+        subTextColor = Color(0xFF9AA0A6)
+    ),
+    PiizxGboardTheme(
+        name = "Gboard Terang",
+        bg = Color(0xFFECEFF3),
+        surfaceBg = Color(0xFFE0E5EC),
+        keyBg = Color(0xFFFFFFFF),
+        modKeyBg = Color(0xFFD3D9E2),
+        accentBg = Color(0xFF1A73E8),
+        accentText = Color(0xFFFFFFFF),
+        textColor = Color(0xFF1F1F1F),
+        subTextColor = Color(0xFF5F6368)
+    ),
+    PiizxGboardTheme(
+        name = "Hitam AMOLED",
+        bg = Color(0xFF000000),
+        surfaceBg = Color(0xFF121316),
+        keyBg = Color(0xFF1E2025),
+        modKeyBg = Color(0xFF14161A),
+        accentBg = Color(0xFF8AB4F8),
+        accentText = Color(0xFF041E49),
+        textColor = Color(0xFFF1F3F4),
+        subTextColor = Color(0xFF80868B)
     )
-    KeyboardTheme.LIGHT -> ThemePalette(
-        background = Color.parseColor("#ECEFF4"),
-        keyBg = Color.parseColor("#FFFFFF"),
-        keyText = Color.parseColor("#111827"),
-        accentBg = Color.parseColor("#2563EB"),
-        statusText = Color.parseColor("#4B5563")
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun KeyboardPanelView(
+    clipboardEntries: List<ClipboardEntry>,
+    onKeyPress: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onSpace: () -> Unit,
+    onEnter: () -> Unit,
+    onInsertText: (String) -> Unit,
+    onTogglePinClip: (ClipboardEntry) -> Unit,
+    onDeleteClip: (ClipboardEntry) -> Unit,
+    onClearUnpinnedClips: () -> Unit,
+    onCopyToSystemClipboard: (String) -> Unit,
+    onAiPrompt: (String, (String) -> Unit) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    var screen by remember { mutableStateOf(PanelScreen.KEYBOARD) }
+    var keyPage by remember { mutableStateOf(KeyPage.LETTERS) }
+    var shiftMode by remember { mutableStateOf(ShiftMode.OFF) }
+    var themeIndex by remember { mutableIntStateOf(0) }
+    var continuousDelete by remember { mutableStateOf(false) }
+
+    val theme = piizxThemes[themeIndex]
+
+    LaunchedEffect(continuousDelete) {
+        if (continuousDelete) {
+            delay(350)
+            while (continuousDelete) {
+                onBackspace()
+                delay(55)
+            }
+        }
+    }
+
+    // Baris 1 huruf + angka kecil di pojok kanan atas setiap tombol persis Gboard
+    val topRowPairs = listOf(
+        "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",
+        "y" to "6", "u" to "7", "i" to "8", "o" to "9", "p" to "0"
     )
-    KeyboardTheme.OCEAN -> ThemePalette(
-        background = Color.parseColor("#0B2239"),
-        keyBg = Color.parseColor("#153A5F"),
-        keyText = Color.parseColor("#E0F2FE"),
-        accentBg = Color.parseColor("#0EA5E9"),
-        statusText = Color.parseColor("#7DD3FC")
+    val midRow = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+    val botRow = listOf("z", "x", "c", "v", "b", "n", "m")
+
+    val sym1R1 = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+    val sym1R2 = listOf("@", "#", "Rp", "_", "&", "-", "+", "(", ")", "/")
+    val sym1R3 = listOf("*", "\"", "'", ":", ";", "!", "?")
+
+    val sym2R1 = listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "Δ")
+    val sym2R2 = listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\")
+    val sym2R3 = listOf("%", "©", "®", "™", "✓", "[", "]")
+
+    val quickEmojis = listOf(
+        "😀", "😂", "🥰", "😍", "😎", "😭", "🙏", "🔥",
+        "👍", "❤️", "✨", "🎉", "🤝", "😅", "🤔", "😴",
+        "🥳", "🤩", "😡", "😱", "💯", "🚀", "⚡", "✅"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(theme.bg)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+    ) {
+        // =========================================================================
+        // TOOLBAR ATAS PERSIS GBOARD: [ ⊞ ]   [ Akses Cepat / Judul ]   [ ! ]
+        // =========================================================================
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Tombol Menu 4 Kotak (⊞) di pojok kiri
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (screen == PanelScreen.MENU) theme.accentBg else theme.surfaceBg)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        screen = if (screen == PanelScreen.KEYBOARD) PanelScreen.MENU else PanelScreen.KEYBOARD
+                    }
+            ) {
+                Text(
+                    text = if (screen == PanelScreen.KEYBOARD) "⊞" else "←",
+                    color = if (screen == PanelScreen.MENU) theme.accentText else theme.textColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Tengah Toolbar: Shortcut cepat saat mengetik, atau nama panel saat fitur terbuka
+            if (screen == PanelScreen.KEYBOARD) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ToolbarQuickText("AI", theme.textColor) { screen = PanelScreen.AI }
+                    VerticalSeparator(theme.subTextColor)
+                    ToolbarQuickText("Klip", theme.textColor) { screen = PanelScreen.CLIPBOARD }
+                    VerticalSeparator(theme.subTextColor)
+                    ToolbarQuickText("Google", theme.textColor) { screen = PanelScreen.GOOGLE_PANEL }
+                }
+            } else {
+                Text(
+                    text = when (screen) {
+                        PanelScreen.MENU -> "Menu Fitur Piizx"
+                        PanelScreen.AI -> "Asisten AI Groq"
+                        PanelScreen.CLIPBOARD -> "Papan Klip (${clipboardEntries.size})"
+                        PanelScreen.GOOGLE_PANEL -> "Google Panel"
+                        PanelScreen.EMOJI -> "Emoji"
+                        PanelScreen.THEME -> "Tema Keyboard"
+                        PanelScreen.INFO_LICENSE -> "Informasi & Hak Cipta"
+                        else -> ""
+                    },
+                    color = theme.textColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                )
+            }
+
+            // Tombol (!) di pojok kanan atas untuk Informasi Aplikasi & Lisensi Piizx
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (screen == PanelScreen.INFO_LICENSE) theme.accentBg else theme.surfaceBg)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        screen = if (screen == PanelScreen.INFO_LICENSE) PanelScreen.KEYBOARD else PanelScreen.INFO_LICENSE
+                    }
+            ) {
+                Text(
+                    text = "!",
+                    color = if (screen == PanelScreen.INFO_LICENSE) theme.accentText else theme.textColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // =========================================================================
+        // KONTEN UTAMA SESUAI MODE YANG DIPILIH
+        // =========================================================================
+        when (screen) {
+            PanelScreen.KEYBOARD -> {
+                when (keyPage) {
+                    KeyPage.LETTERS -> {
+                        // Baris 1: Q-P dengan angka kecil 1-0 di pojok kanan atas (tahan untuk angka)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            topRowPairs.forEach { (letter, digit) ->
+                                val displayChar = if (shiftMode != ShiftMode.OFF) letter.uppercase() else letter
+                                GboardTopLetterKey(
+                                    letter = displayChar,
+                                    hintDigit = digit,
+                                    bgColor = theme.keyBg,
+                                    textColor = theme.textColor,
+                                    hintColor = theme.subTextColor,
+                                    modifier = Modifier.weight(1f),
+                                    onTap = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(displayChar)
+                                        if (shiftMode == ShiftMode.ONCE) shiftMode = ShiftMode.OFF
+                                    },
+                                    onLongPress = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onKeyPress(digit)
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        // Baris 2: A-L dengan indentasi kiri & kanan ala Gboard
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            midRow.forEach { letter ->
+                                val displayChar = if (shiftMode != ShiftMode.OFF) letter.uppercase() else letter
+                                GboardKey(
+                                    label = displayChar,
+                                    bgColor = theme.keyBg,
+                                    textColor = theme.textColor,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(displayChar)
+                                        if (shiftMode == ShiftMode.ONCE) shiftMode = ShiftMode.OFF
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        // Baris 3: Shift + Z-M + Backspace
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val shiftIcon = when (shiftMode) {
+                                ShiftMode.OFF -> "⇧"
+                                ShiftMode.ONCE -> "⬆"
+                                ShiftMode.CAPS -> "⇪"
+                            }
+                            GboardActionKey(
+                                label = shiftIcon,
+                                bgColor = if (shiftMode != ShiftMode.OFF) theme.accentBg else theme.modKeyBg,
+                                textColor = if (shiftMode != ShiftMode.OFF) theme.accentText else theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    shiftMode = when (shiftMode) {
+                                        ShiftMode.OFF -> ShiftMode.ONCE
+                                        ShiftMode.ONCE -> ShiftMode.OFF
+                                        ShiftMode.CAPS -> ShiftMode.OFF
+                                    }
+                                },
+                                onDoubleClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    shiftMode = ShiftMode.CAPS
+                                }
+                            )
+
+                            botRow.forEach { letter ->
+                                val displayChar = if (shiftMode != ShiftMode.OFF) letter.uppercase() else letter
+                                GboardKey(
+                                    label = displayChar,
+                                    bgColor = theme.keyBg,
+                                    textColor = theme.textColor,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(displayChar)
+                                        if (shiftMode == ShiftMode.ONCE) shiftMode = ShiftMode.OFF
+                                    }
+                                )
+                            }
+
+                            GboardActionKey(
+                                label = "⌫",
+                                bgColor = theme.modKeyBg,
+                                textColor = theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = {
+                                    continuousDelete = false
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onBackspace()
+                                },
+                                onLongClick = { continuousDelete = true }
+                            )
+                        }
+                    }
+
+                    KeyPage.SYMBOLS_1 -> {
+                        SymbolRow(sym1R1, theme.keyBg, theme.textColor) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(it)
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                        SymbolRow(sym1R2, theme.keyBg, theme.textColor) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(it)
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            GboardActionKey(
+                                label = "=\\<",
+                                bgColor = theme.modKeyBg,
+                                textColor = theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = { keyPage = KeyPage.SYMBOLS_2 }
+                            )
+                            sym1R3.forEach { sym ->
+                                GboardKey(
+                                    label = sym,
+                                    bgColor = theme.keyBg,
+                                    textColor = theme.textColor,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(sym)
+                                    }
+                                )
+                            }
+                            GboardActionKey(
+                                label = "⌫",
+                                bgColor = theme.modKeyBg,
+                                textColor = theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = onBackspace
+                            )
+                        }
+                    }
+
+                    KeyPage.SYMBOLS_2 -> {
+                        SymbolRow(sym2R1, theme.keyBg, theme.textColor) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(it)
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                        SymbolRow(sym2R2, theme.keyBg, theme.textColor) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(it)
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            GboardActionKey(
+                                label = "?123",
+                                bgColor = theme.modKeyBg,
+                                textColor = theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = { keyPage = KeyPage.SYMBOLS_1 }
+                            )
+                            sym2R3.forEach { sym ->
+                                GboardKey(
+                                    label = sym,
+                                    bgColor = theme.keyBg,
+                                    textColor = theme.textColor,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(sym)
+                                    }
+                                )
+                            }
+                            GboardActionKey(
+                                label = "⌫",
+                                bgColor = theme.modKeyBg,
+                                textColor = theme.textColor,
+                                modifier = Modifier.weight(1.45f),
+                                onClick = onBackspace
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(7.dp))
+
+                // Baris Bawah Gboard: [?123] [,] [☺] [ Indonesia ] [.] [ ↵ ]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GboardActionKey(
+                        label = if (keyPage == KeyPage.LETTERS) "?123" else "ABC",
+                        bgColor = theme.modKeyBg,
+                        textColor = theme.textColor,
+                        modifier = Modifier.weight(1.45f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            keyPage = if (keyPage == KeyPage.LETTERS) KeyPage.SYMBOLS_1 else KeyPage.LETTERS
+                        }
+                    )
+
+                    GboardActionKey(
+                        label = ",",
+                        bgColor = theme.modKeyBg,
+                        textColor = theme.textColor,
+                        modifier = Modifier.weight(0.95f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(",")
+                        }
+                    )
+
+                    GboardActionKey(
+                        label = "☺",
+                        bgColor = theme.modKeyBg,
+                        textColor = theme.textColor,
+                        modifier = Modifier.weight(1.05f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            screen = PanelScreen.EMOJI
+                        }
+                    )
+
+                    GboardKey(
+                        label = "Indonesia",
+                        fontSize = 13,
+                        bgColor = theme.keyBg,
+                        textColor = theme.subTextColor,
+                        modifier = Modifier.weight(3.8f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSpace()
+                        }
+                    )
+
+                    GboardActionKey(
+                        label = ".",
+                        bgColor = theme.modKeyBg,
+                        textColor = theme.textColor,
+                        modifier = Modifier.weight(0.95f),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onKeyPress(".")
+                        }
+                    )
+
+                    // Tombol Enter pil biru khas Gboard
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1.55f)
+                            .height(45.dp)
+                            .clip(CircleShape)
+                            .background(theme.accentBg)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onEnter()
+                            }
+                    ) {
+                        Text(
+                            text = "↵",
+                            color = theme.accentText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            // =========================================================================
+            // MENU FITUR (SAAT TOMBOL ⊞ DITEKAN)
+            // =========================================================================
+            PanelScreen.MENU -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(216.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FeatureMenuButton(
+                            icon = "✦",
+                            title = "AI Groq",
+                            desc = "Tulis, koreksi & balas",
+                            bg = theme.keyBg,
+                            textColor = theme.textColor,
+                            subColor = theme.subTextColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { screen = PanelScreen.AI }
+                        )
+                        FeatureMenuButton(
+                            icon = "📋",
+                            title = "Papan Klip",
+                            desc = "${clipboardEntries.size} tersimpan • Pin",
+                            bg = theme.keyBg,
+                            textColor = theme.textColor,
+                            subColor = theme.subTextColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { screen = PanelScreen.CLIPBOARD }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FeatureMenuButton(
+                            icon = "G",
+                            title = "Google Panel",
+                            desc = "Cari cepat di keyboard",
+                            bg = theme.keyBg,
+                            textColor = theme.textColor,
+                            subColor = theme.subTextColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { screen = PanelScreen.GOOGLE_PANEL }
+                        )
+                        FeatureMenuButton(
+                            icon = "🎨",
+                            title = "Tema & Setelan",
+                            desc = theme.name,
+                            bg = theme.keyBg,
+                            textColor = theme.textColor,
+                            subColor = theme.subTextColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { screen = PanelScreen.THEME }
+                        )
+                    }
+                }
+            }
+
+            // =========================================================================
+            // TOMBOL (!) KANAN ATAS: INFORMASI APLIKASI & HAK CIPTA PIIZX
+            // =========================================================================
+            PanelScreen.INFO_LICENSE -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(225.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Smart Keyboard Piizx • v1.0",
+                            color = theme.textColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        HorizontalDivider(color = theme.keyBg)
+                        Text(
+                            text = "Aplikasi ini merupakan perangkat lunak berbayar dan dibuat secara eksklusif oleh Piizx.",
+                            color = theme.textColor,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                        Text(
+                            text = "PERINGATAN HAK CIPTA:\nDilarang keras memperjualbelikan kembali, menggandakan, memodifikasi untuk dijual, atau mendistribusikan ulang aplikasi ini dalam bentuk apa pun tanpa izin resmi dari Piizx.",
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        OutlinedButton(onClick = onOpenSettings) {
+                            Text("Buka Setelan API", color = theme.textColor, fontSize = 12.sp)
+                        }
+                        Button(
+                            colors = ButtonDefaults.buttonColors(containerColor = theme.accentBg),
+                            onClick = { screen = PanelScreen.KEYBOARD }
+                        ) {
+                            Text("Mengerti", color = theme.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
+            // PAPAN KLIP DISEMPURNAKAN (PIN, HAPUS, SALIN ULANG, TEMPLE LANGSUNG)
+            // =========================================================================
+            PanelScreen.CLIPBOARD -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(230.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Ketuk untuk tempel • Pin agar tidak terhapus",
+                            color = theme.subTextColor,
+                            fontSize = 11.sp
+                        )
+                        if (clipboardEntries.any { !it.isPinned }) {
+                            TextButton(onClick = onClearUnpinnedClips) {
+                                Text("Bersihkan", color = Color(0xFFF87171), fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    if (clipboardEntries.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Belum ada teks yang disalin.",
+                                color = theme.subTextColor,
+                                fontSize = 13.sp
+                            )
+                        }
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(clipboardEntries, key = { it.text }) { entry ->
+                                Surface(
+                                    color = theme.keyBg,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onInsertText(entry.text)
+                                            screen = PanelScreen.KEYBOARD
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (entry.isPinned) "📌 ${entry.text}" else entry.text,
+                                            color = theme.textColor,
+                                            fontSize = 12.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (entry.isPinned) "Lepas" else "Pin",
+                                            color = theme.accentBg,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier
+                                                .clickable { onTogglePinClip(entry) }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        )
+                                        Text(
+                                            text = "✕",
+                                            color = Color(0xFFF87171),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier
+                                                .clickable { onDeleteClip(entry) }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
+            // FITUR AI GROQ (TANPA LISENSI)
+            // =========================================================================
+            PanelScreen.AI -> {
+                var prompt by remember { mutableStateOf("Rapikan kalimat ini agar lebih sopan") }
+                var resultText by remember { mutableStateOf("") }
+                var isLoading by remember { mutableStateOf(false) }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(230.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("Rapikan", "Terjemahkan EN", "Balas Singkat").forEach { preset ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(theme.keyBg)
+                                    .clickable {
+                                        prompt = when (preset) {
+                                            "Rapikan" -> "Perbaiki ejaan dan rapikan kalimat berikut"
+                                            "Terjemahkan EN" -> "Terjemahkan teks berikut ke bahasa Inggris natural"
+                                            else -> "Buatkan balasan singkat dan ramah untuk teks berikut"
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(preset, color = theme.textColor, fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            enabled = !isLoading && prompt.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = theme.accentBg),
+                            onClick = {
+                                isLoading = true
+                                resultText = "Menghubungi Groq AI..."
+                                onAiPrompt(prompt) { reply ->
+                                    resultText = reply
+                                    isLoading = false
+                                }
+                            }
+                        ) {
+                            Text(if (isLoading) "Memproses..." else "Jalankan AI", color = theme.accentText, fontSize = 12.sp)
+                        }
+
+                        if (resultText.isNotBlank() && !isLoading) {
+                            Button(onClick = {
+                                onInsertText(resultText)
+                                screen = PanelScreen.KEYBOARD
+                            }) {
+                                Text("Sisipkan", fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = resultText,
+                        color = theme.textColor,
+                        fontSize = 12.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // =========================================================================
+            // FITUR GOOGLE PANEL (WEBVIEW MINI DI DALAM KEYBOARD)
+            // =========================================================================
+            PanelScreen.GOOGLE_PANEL -> {
+                var query by remember { mutableStateOf("") }
+                var targetUrl by remember { mutableStateOf("https://www.google.com") }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text("Cari di Google...", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            colors = ButtonDefaults.buttonColors(containerColor = theme.accentBg),
+                            onClick = {
+                                val q = query.trim()
+                                if (q.isNotEmpty()) {
+                                    targetUrl = "https://www.google.com/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}"
+                                }
+                            }
+                        ) {
+                            Text("Cari", color = theme.accentText, fontSize = 12.sp)
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                    ) {
+                        GoogleMiniWebView(
+                            url = targetUrl,
+                            onShareUrlToInput = { url ->
+                                onInsertText(url)
+                                screen = PanelScreen.KEYBOARD
+                            }
+                        )
+                    }
+                }
+            }
+
+            // =========================================================================
+            // PANEL EMOJI CEPAT
+            // =========================================================================
+            PanelScreen.EMOJI -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(216.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(8.dp)
+                ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(8),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(quickEmojis) { emoji ->
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onKeyPress(emoji)
+                                    }
+                            ) {
+                                Text(text = emoji, fontSize = 22.sp)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(onClick = { screen = PanelScreen.KEYBOARD }) {
+                            Text("ABC", color = theme.textColor, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = onBackspace) {
+                            Text("⌫ Hapus", color = theme.textColor)
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
+            // TEMA & PENGATURAN API
+            // =========================================================================
+            PanelScreen.THEME -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(216.dp)
+                        .background(theme.surfaceBg, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    piizxThemes.forEachIndexed { idx, item ->
+                        val active = idx == themeIndex
+                        Surface(
+                            color = if (active) theme.accentBg else theme.keyBg,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { themeIndex = idx }
+                        ) {
+                            Text(
+                                text = if (active) "✓ ${item.name}" else item.name,
+                                color = if (active) theme.accentText else theme.textColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(11.dp)
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Buka Pengaturan Groq API Key", color = theme.textColor, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun GoogleMiniWebView(
+    url: String,
+    onShareUrlToInput: (String) -> Unit
+) {
+    var currentLoadedUrl by remember { mutableStateOf(url) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, loadedUrl: String?) {
+                            if (loadedUrl != null) currentLoadedUrl = loadedUrl
+                        }
+                    }
+                    loadUrl(url)
+                }
+            },
+            update = { webView ->
+                if (webView.url != url) {
+                    webView.loadUrl(url)
+                }
+            }
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .clip(CircleShape)
+                .background(Color(0xDD1A73E8))
+                .clickable { onShareUrlToInput(currentLoadedUrl) }
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text("Tempel Link", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ToolbarQuickText(
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Text(
+        text = label,
+        color = color.copy(alpha = 0.85f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     )
 }
 
-class KeyboardPanelView(
-    context: Context,
-    private val onCommitText: (String) -> Unit,
-    private val onBackspace: () -> Unit,
-    private val onEnter: () -> Unit,
-    private val onToggleShift: () -> Boolean,
-    private val onTriggerAi: (onResultStatus: (String) -> Unit) -> Unit,
-    private val onGetClipboardItems: () -> List<String>,
-    private val onCycleTheme: () -> ThemePalette,
-    private val onOpenSettings: () -> Unit
-) : LinearLayout(context) {
-
-    private var palette: ThemePalette = paletteFor(KeyboardTheme.DARK)
-    private var isShifted: Boolean = false
-    private val statusLabel = TextView(context)
-    private val subPanel = LinearLayout(context)
-    private val rowsContainer = LinearLayout(context)
-    private val letterButtons = mutableListOf<Button>()
-
-    private val rows = listOf(
-        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-        listOf("z", "x", "c", "v", "b", "n", "m")
+@Composable
+private fun VerticalSeparator(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(14.dp)
+            .background(color.copy(alpha = 0.35f))
     )
+}
 
-    init {
-        orientation = VERTICAL
-        setPadding(8, 8, 8, 12)
-        buildTopBar()
-        buildSubPanel()
-        buildQwertyRows()
-        applyPalette(palette)
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GboardTopLetterKey(
+    letter: String,
+    hintDigit: String,
+    bgColor: Color,
+    textColor: Color,
+    hintColor: Color,
+    modifier: Modifier = Modifier,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(45.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(bgColor)
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = onLongPress
+            )
+            .padding(horizontal = 3.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = hintDigit,
+            color = hintColor,
+            fontSize = 9.sp,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
+        Text(
+            text = letter,
+            color = textColor,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Normal,
+            modifier = Modifier.align(Alignment.Center)
+        )
     }
+}
 
-    fun applyPalette(newPalette: ThemePalette) {
-        palette = newPalette
-        setBackgroundColor(palette.background)
-        statusLabel.setTextColor(palette.statusText)
-        for (btn in letterButtons) {
-            styleKey(btn, palette.keyBg, palette.keyText)
-        }
+@Composable
+private fun GboardKey(
+    label: String,
+    bgColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    fontSize: Int = 19,
+    onClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(45.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(bgColor)
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = fontSize.sp,
+            fontWeight = FontWeight.Normal,
+            textAlign = TextAlign.Center
+        )
     }
+}
 
-    fun updateShiftState(shifted: Boolean) {
-        isShifted = shifted
-        for (btn in letterButtons) {
-            val base = btn.tag as? String ?: continue
-            btn.text = if (isShifted) base.uppercase() else base.lowercase()
-        }
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GboardActionKey(
+    label: String,
+    bgColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(45.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(bgColor)
+            .combinedClickable(
+                onClick = onClick,
+                onDoubleClick = onDoubleClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
+}
 
-    private fun buildTopBar() {
-        val scroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-        }
-        val bar = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val btnAi = makeChipButton("AI Groq") {
-            statusLabel.text = "Memproses ke Groq..."
-            onTriggerAi { msg -> statusLabel.text = msg }
-        }
-        val btnClip = makeChipButton("Papan Klip") {
-            toggleClipboardPanel()
-        }
-        val btnTheme = makeChipButton("Tema") {
-            applyPalette(onCycleTheme())
-            statusLabel.text = "Tema diganti"
-        }
-        val btnSettings = makeChipButton("Setting") {
-            onOpenSettings()
-        }
-
-        statusLabel.text = "Siap"
-        statusLabel.textSize = 12f
-        statusLabel.setPadding(16, 0, 8, 0)
-
-        bar.addView(btnAi)
-        bar.addView(spacer(8))
-        bar.addView(btnClip)
-        bar.addView(spacer(8))
-        bar.addView(btnTheme)
-        bar.addView(spacer(8))
-        bar.addView(btnSettings)
-        bar.addView(statusLabel)
-
-        scroll.addView(bar)
-        addView(scroll)
-    }
-
-    private fun buildSubPanel() {
-        subPanel.orientation = HORIZONTAL
-        subPanel.visibility = View.GONE
-        subPanel.setPadding(0, 8, 0, 4)
-        addView(subPanel)
-    }
-
-    private fun toggleClipboardPanel() {
-        if (subPanel.visibility == View.VISIBLE) {
-            subPanel.visibility = View.GONE
-            subPanel.removeAllViews()
-            return
-        }
-        subPanel.removeAllViews()
-        val items = onGetClipboardItems()
-        if (items.isEmpty()) {
-            val empty = TextView(context).apply {
-                text = "Belum ada riwayat papan klip"
-                setTextColor(palette.statusText)
-                textSize = 12f
-                setPadding(8, 6, 8, 6)
-            }
-            subPanel.addView(empty)
-        } else {
-            val hScroll = HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
-            }
-            val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-            for (item in items) {
-                val preview = item.replace("\n", " ").take(24)
-                val chip = makeChipButton(preview) {
-                    onCommitText(item)
-                    subPanel.visibility = View.GONE
-                }
-                row.addView(chip)
-                row.addView(spacer(6))
-            }
-            hScroll.addView(row)
-            subPanel.addView(hScroll)
-        }
-        subPanel.visibility = View.VISIBLE
-    }
-
-    private fun buildQwertyRows() {
-        rowsContainer.orientation = VERTICAL
-        rowsContainer.setPadding(0, 8, 0, 0)
-
-        for (rowKeys in rows) {
-            val rowLayout = LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER
-                setPadding(0, 4, 0, 4)
-            }
-            for (ch in rowKeys) {
-                val btn = Button(context).apply {
-                    text = ch
-                    tag = ch
-                    textSize = 16f
-                    minWidth = 0
-                    minimumWidth = 0
-                    setPadding(0, 22, 0, 22)
-                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                        setMargins(4, 0, 4, 0)
-                    }
-                    setOnClickListener {
-                        val out = if (isShifted) ch.uppercase() else ch
-                        onCommitText(out)
-                    }
-                }
-                styleKey(btn, palette.keyBg, palette.keyText)
-                letterButtons.add(btn)
-                rowLayout.addView(btn)
-            }
-            rowsContainer.addView(rowLayout)
-        }
-
-        val bottomRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, 4, 0, 0)
-        }
-
-        val shiftBtn = Button(context).apply {
-            text = "⇧"
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(16, 22, 16, 22)
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.3f).apply {
-                setMargins(4, 0, 4, 0)
-            }
-            setOnClickListener {
-                updateShiftState(onToggleShift())
-            }
-        }
-        styleKey(shiftBtn, palette.keyBg, palette.keyText)
-
-        val spaceBtn = Button(context).apply {
-            text = "Spasi"
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(0, 22, 0, 22)
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 4.5f).apply {
-                setMargins(4, 0, 4, 0)
-            }
-            setOnClickListener { onCommitText(" ") }
-        }
-        styleKey(spaceBtn, palette.keyBg, palette.keyText)
-
-        val delBtn = Button(context).apply {
-            text = "⌫"
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(16, 22, 16, 22)
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.3f).apply {
-                setMargins(4, 0, 4, 0)
-            }
-            setOnClickListener { onBackspace() }
-        }
-        styleKey(delBtn, palette.keyBg, palette.keyText)
-
-        val enterBtn = Button(context).apply {
-            text = "↵"
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(16, 22, 16, 22)
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.4f).apply {
-                setMargins(4, 0, 4, 0)
-            }
-            setOnClickListener { onEnter() }
-        }
-        styleKey(enterBtn, palette.accentBg, Color.WHITE)
-
-        bottomRow.addView(shiftBtn)
-        bottomRow.addView(spaceBtn)
-        bottomRow.addView(delBtn)
-        bottomRow.addView(enterBtn)
-        rowsContainer.addView(bottomRow)
-
-        addView(rowsContainer)
-    }
-
-    private fun makeChipButton(label: String, onClick: () -> Unit): Button =
-        Button(context).apply {
-            text = label
-            textSize = 12f
-            minHeight = 0
-            minimumHeight = 0
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(24, 12, 24, 12)
-            styleKey(this, palette.accentBg, Color.WHITE)
-            setOnClickListener { onClick() }
-        }
-
-    private fun styleKey(btn: Button, bgColor: Int, textColor: Int) {
-        btn.setTextColor(textColor)
-        btn.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 16f
-            setColor(bgColor)
+@Composable
+private fun SymbolRow(
+    symbols: List<String>,
+    keyBg: Color,
+    textColor: Color,
+    onKeyClick: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        symbols.forEach { sym ->
+            GboardKey(
+                label = sym,
+                bgColor = keyBg,
+                textColor = textColor,
+                modifier = Modifier.weight(1f),
+                onClick = { onKeyClick(sym) }
+            )
         }
     }
+}
 
-    private fun spacer(widthDp: Int): View = View(context).apply {
-        layoutParams = LayoutParams(widthDp, 1)
+@Composable
+private fun FeatureMenuButton(
+    icon: String,
+    title: String,
+    desc: String,
+    bg: Color,
+    textColor: Color,
+    subColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(text = "$icon  $title", color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = desc,
+                color = subColor,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
