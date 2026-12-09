@@ -64,18 +64,27 @@ class SmartInputMethodService :
 
     override fun onCreate() {
         super.onCreate()
-        savedStateRegistryController.performAttach()
-        savedStateRegistryController.performRestore(Bundle())
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        try {
+            savedStateRegistryController.performAttach()
+            savedStateRegistryController.performRestore(null)
+            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        } catch (_: Exception) {
+        }
 
         groqRepository = GroqRepository(this)
         captureCurrentClipboard()
 
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.addPrimaryClipChangedListener(clipListener)
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.addPrimaryClipChangedListener(clipListener)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onCreateInputView(): View {
+        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        }
         if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         }
@@ -93,32 +102,47 @@ class SmartInputMethodService :
                 KeyboardPanelView(
                     clipboardEntries = clipboardEntries,
                     onKeyPress = { char ->
-                        currentInputConnection?.commitText(char, 1)
+                        try {
+                            currentInputConnection?.commitText(char, 1)
+                        } catch (_: Exception) {
+                        }
                     },
                     onBackspace = {
-                        val ic = currentInputConnection ?: return@KeyboardPanelView
-                        val selected = ic.getSelectedText(0)
-                        if (!selected.isNullOrEmpty()) {
-                            ic.commitText("", 1)
-                        } else {
-                            ic.deleteSurroundingText(1, 0)
+                        try {
+                            val ic = currentInputConnection ?: return@KeyboardPanelView
+                            val selected = ic.getSelectedText(0)
+                            if (!selected.isNullOrEmpty()) {
+                                ic.commitText("", 1)
+                            } else {
+                                ic.deleteSurroundingText(1, 0)
+                            }
+                        } catch (_: Exception) {
                         }
                     },
                     onSpace = {
-                        currentInputConnection?.commitText(" ", 1)
+                        try {
+                            currentInputConnection?.commitText(" ", 1)
+                        } catch (_: Exception) {
+                        }
                     },
                     onEnter = {
-                        val ic = currentInputConnection ?: return@KeyboardPanelView
-                        val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
-                        if (imeAction != EditorInfo.IME_ACTION_NONE && imeAction != EditorInfo.IME_ACTION_UNSPECIFIED) {
-                            ic.performEditorAction(imeAction)
-                        } else {
-                            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-                            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                        try {
+                            val ic = currentInputConnection ?: return@KeyboardPanelView
+                            val imeAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
+                            if (imeAction != EditorInfo.IME_ACTION_NONE && imeAction != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                                ic.performEditorAction(imeAction)
+                            } else {
+                                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                            }
+                        } catch (_: Exception) {
                         }
                     },
                     onInsertText = { text ->
-                        currentInputConnection?.commitText(text, 1)
+                        try {
+                            currentInputConnection?.commitText(text, 1)
+                        } catch (_: Exception) {
+                        }
                     },
                     onTogglePinClip = { entry ->
                         val index = clipboardEntries.indexOfFirst { it.text == entry.text }
@@ -144,14 +168,21 @@ class SmartInputMethodService :
                         clipboardEntries.removeAll { !it.isPinned }
                     },
                     onCopyToSystemClipboard = { text ->
-                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cm?.setPrimaryClip(ClipData.newPlainText("Piizx", text))
+                        try {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Piizx", text))
+                        } catch (_: Exception) {
+                        }
                     },
                     onAiPrompt = { prompt, model, onResult ->
-                        val currentText = currentInputConnection
-                            ?.getExtractedText(ExtractedTextRequest(), 0)
-                            ?.text?.toString()
-                            .orEmpty()
+                        val currentText = try {
+                            currentInputConnection
+                                ?.getExtractedText(ExtractedTextRequest(), 0)
+                                ?.text?.toString()
+                                .orEmpty()
+                        } catch (_: Exception) {
+                            ""
+                        }
 
                         val fullPrompt = if (currentText.isNotBlank()) {
                             "$prompt\n\nTeks di kolom ketik: \"$currentText\""
@@ -167,10 +198,13 @@ class SmartInputMethodService :
                         }
                     },
                     onOpenSettings = {
-                        val intent = Intent(this@SmartInputMethodService, SettingsActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            val intent = Intent(this@SmartInputMethodService, SettingsActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                        } catch (_: Exception) {
                         }
-                        startActivity(intent)
                     }
                 )
             }
@@ -179,56 +213,65 @@ class SmartInputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        }
-        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        try {
+            if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            }
+            if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            }
+        } catch (_: Exception) {
         }
         captureCurrentClipboard()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        try {
+            if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            }
+        } catch (_: Exception) {
         }
     }
 
     private fun captureCurrentClipboard() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-        if (text.isNullOrEmpty()) return
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            if (text.isNullOrEmpty()) return
 
-        val existing = clipboardEntries.find { it.text == text }
-        if (existing != null) {
-            if (!existing.isPinned) {
-                clipboardEntries.remove(existing)
+            val existing = clipboardEntries.find { it.text == text }
+            if (existing != null) {
+                if (!existing.isPinned) {
+                    clipboardEntries.remove(existing)
+                    val insertPos = clipboardEntries.indexOfFirst { !it.isPinned }
+                        .let { if (it == -1) clipboardEntries.size else it }
+                    clipboardEntries.add(insertPos, existing)
+                }
+            } else {
                 val insertPos = clipboardEntries.indexOfFirst { !it.isPinned }
                     .let { if (it == -1) clipboardEntries.size else it }
-                clipboardEntries.add(insertPos, existing)
+                clipboardEntries.add(insertPos, ClipboardEntry(text = text, isPinned = false))
+                if (clipboardEntries.size > 30) {
+                    val lastUnpinned = clipboardEntries.indexOfLast { !it.isPinned }
+                    if (lastUnpinned != -1) clipboardEntries.removeAt(lastUnpinned)
+                }
             }
-        } else {
-            val insertPos = clipboardEntries.indexOfFirst { !it.isPinned }
-                .let { if (it == -1) clipboardEntries.size else it }
-            clipboardEntries.add(insertPos, ClipboardEntry(text = text, isPinned = false))
-            if (clipboardEntries.size > 30) {
-                val lastUnpinned = clipboardEntries.indexOfLast { !it.isPinned }
-                if (lastUnpinned != -1) clipboardEntries.removeAt(lastUnpinned)
-            }
+        } catch (_: Exception) {
         }
     }
 
     override fun onDestroy() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.removePrimaryClipChangedListener(clipListener)
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.removePrimaryClipChangedListener(clipListener)
+        } catch (_: Exception) {
         }
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        try {
+            lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        } catch (_: Exception) {
         }
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         serviceScope.cancel()
         super.onDestroy()
     }
