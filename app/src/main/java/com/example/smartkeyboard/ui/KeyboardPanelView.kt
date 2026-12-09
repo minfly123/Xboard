@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -129,6 +130,133 @@ private val piizxThemes = listOf(
     )
 )
 
+// ---- Data emoji berkategori (menggantikan quickEmojis lama yang cuma 24 item) ----
+private data class EmojiCategory(val icon: String, val label: String, val emojis: List<String>)
+
+private val emojiCategories = listOf(
+    EmojiCategory(
+        icon = "😀", label = "Senyum",
+        emojis = listOf(
+            "😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃",
+            "😉", "😊", "😇", "🥰", "😍", "🤩", "😘", "😗", "😚", "😙",
+            "😋", "😛", "😜", "🤪", "😝", "🤑", "🤗", "🤭", "🤫", "🤔",
+            "🤐", "🤨", "😐", "😑", "😶", "😏", "😒", "🙄", "😬", "🤥",
+            "😌", "😔", "😪", "🤤", "😴", "😷", "🤒", "🤕", "🤢", "🤮",
+            "🤧", "🥵", "🥶", "🥴", "😵", "🤯", "🤠", "🥳", "🥸", "😎",
+            "🤓", "🧐", "😕", "😟", "🙁", "☹️", "😮", "😯", "😲", "😳",
+            "🥺", "😦", "😧", "😨", "😰", "😥", "😢", "😭", "😱", "😖",
+            "😣", "😞", "😓", "😩", "😫", "🥱", "😤", "😡", "😠", "🤬",
+            "😈", "👿", "💀", "☠️", "💩", "🤡"
+        )
+    ),
+    EmojiCategory(
+        icon = "👍", label = "Orang",
+        emojis = listOf(
+            "👋", "🤚", "🖐️", "✋", "🖖", "👌", "🤌", "🤏", "✌️", "🤞",
+            "🤟", "🤘", "🤙", "👈", "👉", "👆", "🖕", "👇", "☝️", "👍",
+            "👎", "✊", "👊", "🤛", "🤜", "👏", "🙌", "👐", "🤲", "🤝",
+            "🙏", "💪", "🦾", "🦵", "🦿", "🦶", "👣", "👂", "🦻", "👃",
+            "🧠", "🫀", "🫁", "🦷", "🦴", "👀", "👁️", "👅", "👄", "💋",
+            "🩸", "👶", "🧒", "👦", "👧", "🧑", "👱", "👨", "👩", "🧓",
+            "👴", "👵"
+        )
+    ),
+    EmojiCategory(
+        icon = "🐶", label = "Hewan",
+        emojis = listOf(
+            "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯",
+            "🦁", "🐮", "🐷", "🐽", "🐸", "🐵", "🙈", "🙉", "🙊", "🐒",
+            "🐔", "🐧", "🐦", "🐤", "🐣", "🐥", "🦆", "🦅", "🦉", "🦇",
+            "🐺", "🐗", "🐴", "🦄", "🐝", "🐛", "🦋", "🐌", "🐞", "🐜",
+            "🦟", "🕷️", "🕸️", "🐢", "🐍", "🦎", "🦖", "🦕", "🐙", "🦑",
+            "🦐", "🦞", "🦀", "🐡", "🐠", "🐟", "🐬", "🐳", "🐋", "🦈",
+            "🐊", "🐅", "🐆", "🦓", "🦍", "🐘", "🦛", "🦏", "🐪", "🐫",
+            "🦒", "🦘", "🐃", "🐂", "🐄", "🐎", "🐖", "🐏", "🐑", "🦙",
+            "🐐", "🦌", "🐕", "🐩", "🐈", "🦃", "🦚", "🦜", "🦢", "🕊️",
+            "🐇", "🦨", "🦔", "🐾", "🐉", "🐲"
+        )
+    ),
+    EmojiCategory(
+        icon = "🍔", label = "Makanan",
+        emojis = listOf(
+            "🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐",
+            "🍈", "🍒", "🍑", "🥭", "🍍", "🥥", "🥝", "🍅", "🥑", "🥦",
+            "🥬", "🥒", "🌶️", "🫑", "🌽", "🥕", "🧄", "🧅", "🥔", "🍠",
+            "🥐", "🥯", "🍞", "🥖", "🥨", "🧀", "🥚", "🍳", "🧈", "🥞",
+            "🧇", "🥓", "🥩", "🍗", "🍖", "🌭", "🍔", "🍟", "🍕", "🥪",
+            "🌮", "🌯", "🥗", "🍝", "🍜", "🍲", "🍛", "🍣", "🍱", "🥟",
+            "🦪", "🍤", "🍙", "🍚", "🍘", "🍥", "🥠", "🍢", "🍧", "🍨",
+            "🍦", "🥧", "🧁", "🍰", "🎂", "🍮", "🍭", "🍬", "🍫", "🍿",
+            "🍩", "🍪", "🌰", "🥜", "🍯", "🥛", "🍼", "☕", "🍵", "🧃",
+            "🧋", "🍶", "🍺", "🍻", "🥂", "🍷", "🥃", "🍸", "🍹", "🧉", "🍾"
+        )
+    ),
+    EmojiCategory(
+        icon = "✈️", label = "Jalan",
+        emojis = listOf(
+            "🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🚑", "🚒", "🚐",
+            "🚚", "🚛", "🚜", "🛴", "🚲", "🛵", "🏍️", "🚨", "🚔", "🚍",
+            "🚘", "🚖", "🚡", "🚠", "🚃", "🚋", "🚞", "🚄", "🚅", "🚈",
+            "🚂", "🚆", "🚇", "🚊", "✈️", "🛫", "🛬", "🛩️", "💺", "🚀",
+            "🛸", "🚁", "⛵", "🚤", "🛥️", "🛳️", "⛴️", "🚢", "⚓", "⛽",
+            "🚧", "🚦", "🚥", "🗺️", "🗽", "🗼", "🏰", "🏯", "🎡", "🎢",
+            "🎠", "⛲", "🏖️", "🏝️", "🏜️", "🌋", "⛰️", "🏔️", "🗻", "🏕️",
+            "⛺", "🏠", "🏡", "🏢", "🏬", "🏥", "🏦", "🏨", "🏪", "🏫",
+            "💒", "⛪", "🕌", "🕍", "🕋", "⛩️"
+        )
+    ),
+    EmojiCategory(
+        icon = "⚽", label = "Aktivitas",
+        emojis = listOf(
+            "⚽", "🏀", "🏈", "⚾", "🥎", "🎾", "🏐", "🏉", "🥏", "🎱",
+            "🪀", "🏓", "🏸", "🏒", "🏑", "🥍", "🏏", "🥅", "⛳", "🪁",
+            "🏹", "🎣", "🤿", "🥊", "🥋", "🎽", "🛹", "🛷", "⛸️", "🥌",
+            "🎿", "⛷️", "🏂", "🏋️", "🤼", "🤸", "⛹️", "🤺", "🤾", "🏌️",
+            "🏇", "🧘", "🏄", "🏊", "🤽", "🚣", "🧗", "🚵", "🚴", "🏆",
+            "🥇", "🥈", "🥉", "🏅", "🎖️", "🎗️", "🎫", "🎪", "🤹", "🎭",
+            "🎨", "🎬", "🎤", "🎧", "🎼", "🎹", "🥁", "🎷", "🎺", "🎸",
+            "🎻", "🎲", "♟️", "🎯", "🎳", "🎮", "🎰", "🧩"
+        )
+    ),
+    EmojiCategory(
+        icon = "💡", label = "Objek",
+        emojis = listOf(
+            "⌚", "📱", "💻", "⌨️", "🖥️", "🖨️", "🖱️", "🕹️", "💽", "💾",
+            "💿", "📀", "📷", "📸", "📹", "🎥", "📞", "☎️", "📺", "📻",
+            "🎙️", "🧭", "⏱️", "⏰", "🕰️", "⌛", "⏳", "🔋", "🔌", "💡",
+            "🔦", "🕯️", "🧯", "💸", "💵", "💴", "💶", "💷", "💰", "💳",
+            "💎", "⚖️", "🧰", "🔧", "🔨", "⚒️", "🛠️", "🔩", "⚙️", "🧱",
+            "⛓️", "🧲", "🔫", "💣", "🔪", "🗡️", "⚔️", "🛡️", "🚬", "⚰️",
+            "⚱️", "🏺", "🔮", "📿", "💈", "🔭", "🔬", "💊", "💉", "🩹",
+            "🩺", "🚪", "🪞", "🪟", "🛏️", "🛋️", "🪑", "🚽", "🚿", "🛁",
+            "🧴", "🧷", "🧹", "🧺", "🧻", "🧼", "🧽", "🛒"
+        )
+    ),
+    EmojiCategory(
+        icon = "❤️", label = "Simbol",
+        emojis = listOf(
+            "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "🤎", "💔",
+            "❣️", "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟", "☮️",
+            "✝️", "☪️", "🕉️", "☸️", "✡️", "🔯", "☯️", "🔆", "🔅", "✴️",
+            "✅", "❌", "⭕", "🛑", "⛔", "📛", "🚫", "💯", "♨️", "🚷",
+            "🚯", "🚳", "🚱", "🔞", "📵", "❗", "❓", "❕", "❔", "‼️",
+            "⁉️", "〽️", "⚠️", "🚸", "🔱", "⚜️", "♻️", "📛", "🆗", "🆕",
+            "🆒", "🆓", "🆙", "🔝", "🔙", "🔛", "🔜", "🔠", "🔡", "🔢",
+            "🔣", "🔤", "🅰️", "🅱️", "🆎", "🅾️", "🌐", "💠", "Ⓜ️", "🌀",
+            "💤", "♿", "🅿️"
+        )
+    ),
+    EmojiCategory(
+        icon = "🏳️", label = "Bendera",
+        emojis = listOf(
+            "🏁", "🚩", "🎌", "🏴", "🏳️", "🏳️‍🌈", "🇮🇩", "🇺🇸", "🇬🇧", "🇯🇵",
+            "🇰🇷", "🇨🇳", "🇸🇦", "🇦🇪", "🇮🇳", "🇩🇪", "🇫🇷", "🇮🇹", "🇪🇸", "🇵🇹",
+            "🇷🇺", "🇧🇷", "🇲🇽", "🇨🇦", "🇦🇺", "🇳🇿", "🇳🇱", "🇧🇪", "🇨🇭", "🇸🇪",
+            "🇳🇴", "🇩🇰", "🇫🇮", "🇹🇭", "🇻🇳", "🇲🇾", "🇸🇬", "🇵🇭", "🇹🇷", "🇬🇷"
+        )
+    )
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun KeyboardPanelView(
@@ -151,6 +279,7 @@ fun KeyboardPanelView(
     var shiftMode by remember { mutableStateOf(ShiftMode.OFF) }
     var themeIndex by remember { mutableIntStateOf(0) }
     var continuousDelete by remember { mutableStateOf(false) }
+    var emojiCategoryIndex by remember { mutableIntStateOf(0) }
 
     val theme = piizxThemes[themeIndex]
 
@@ -178,12 +307,6 @@ fun KeyboardPanelView(
     val sym2R1 = listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "Δ")
     val sym2R2 = listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\")
     val sym2R3 = listOf("%", "©", "®", "™", "✓", "[", "]")
-
-    val quickEmojis = listOf(
-        "😀", "😂", "🥰", "😍", "😎", "😭", "🙏", "🔥",
-        "👍", "❤️", "✨", "🎉", "🤝", "😅", "🤔", "😴",
-        "🥳", "🤩", "😡", "😱", "💯", "🚀", "⚡", "✅"
-    )
 
     Column(
         modifier = Modifier
@@ -504,9 +627,13 @@ fun KeyboardPanelView(
 
                 Spacer(modifier = Modifier.height(7.dp))
 
+                // --- Baris bawah (space/enter): padding akhir ditambah + Enter sedikit
+                // dipersempit supaya ada jarak napas dari tepi kanan / ikon globe sistem. ---
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GboardActionKey(
@@ -568,7 +695,7 @@ fun KeyboardPanelView(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .weight(1.55f)
+                            .weight(1.4f)
                             .height(45.dp)
                             .clip(CircleShape)
                             .background(theme.accentBg)
@@ -584,6 +711,10 @@ fun KeyboardPanelView(
                             fontWeight = FontWeight.Bold
                         )
                     }
+
+                    // Spacer tambahan: ruang kosong yang disediakan di ujung kanan
+                    // supaya tidak "berdempet" dengan tombol globe/ganti-bahasa sistem.
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
             }
 
@@ -962,10 +1093,13 @@ fun KeyboardPanelView(
                         )
                     }
 
+                    // Panel Google diperbesar (145.dp -> 260.dp) supaya lebih nyaman dibaca.
+                    // Ini murni ukuran di dalam window keyboard sendiri, tidak perlu
+                    // AccessibilityService maupun izin overlay apa pun.
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(145.dp)
+                            .height(260.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color.White)
                     ) {
@@ -998,17 +1132,39 @@ fun KeyboardPanelView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(216.dp)
+                        .height(240.dp)
                         .background(theme.surfaceBg, RoundedCornerShape(14.dp))
                         .padding(8.dp)
                 ) {
+                    // Tab kategori emoji (menggantikan daftar datar quickEmojis lama)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        items(emojiCategories.indices.toList()) { idx ->
+                            val active = idx == emojiCategoryIndex
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) theme.accentBg else theme.keyBg)
+                                    .clickable { emojiCategoryIndex = idx }
+                            ) {
+                                Text(text = emojiCategories[idx].icon, fontSize = 16.sp)
+                            }
+                        }
+                    }
+
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(8),
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        items(quickEmojis) { emoji ->
+                        items(emojiCategories[emojiCategoryIndex].emojis) { emoji ->
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
