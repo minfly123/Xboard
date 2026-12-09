@@ -1,11 +1,10 @@
-package com.example.smartkeyboard
+package com.example.smartkeyboard.ui
 
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.smartkeyboard.model.ClipboardEntry
 import kotlinx.coroutines.delay
+import java.net.URLEncoder
 
 private enum class PanelScreen {
     KEYBOARD,
@@ -139,7 +140,7 @@ fun KeyboardPanelView(
     onDeleteClip: (ClipboardEntry) -> Unit,
     onClearUnpinnedClips: () -> Unit,
     onCopyToSystemClipboard: (String) -> Unit,
-    onAiPrompt: (String, (String) -> Unit) -> Unit,
+    onAiPrompt: (String, String, (String) -> Unit) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
@@ -161,7 +162,6 @@ fun KeyboardPanelView(
         }
     }
 
-    // Baris 1 huruf + angka kecil di pojok kanan atas setiap tombol persis Gboard
     val topRowPairs = listOf(
         "q" to "1", "w" to "2", "e" to "3", "r" to "4", "t" to "5",
         "y" to "6", "u" to "7", "i" to "8", "o" to "9", "p" to "0"
@@ -189,9 +189,6 @@ fun KeyboardPanelView(
             .background(theme.bg)
             .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
-        // =========================================================================
-        // TOOLBAR ATAS PERSIS GBOARD: [ ⊞ ]   [ Akses Cepat / Judul ]   [ ! ]
-        // =========================================================================
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -200,7 +197,6 @@ fun KeyboardPanelView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Tombol Menu 4 Kotak (⊞) di pojok kiri
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -220,7 +216,6 @@ fun KeyboardPanelView(
                 )
             }
 
-            // Tengah Toolbar: Shortcut cepat saat mengetik, atau nama panel saat fitur terbuka
             if (screen == PanelScreen.KEYBOARD) {
                 Row(
                     modifier = Modifier
@@ -250,11 +245,12 @@ fun KeyboardPanelView(
                     color = theme.textColor,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp)
                 )
             }
 
-            // Tombol (!) di pojok kanan atas untuk Informasi Aplikasi & Lisensi Piizx
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -277,14 +273,10 @@ fun KeyboardPanelView(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // =========================================================================
-        // KONTEN UTAMA SESUAI MODE YANG DIPILIH
-        // =========================================================================
         when (screen) {
             PanelScreen.KEYBOARD -> {
                 when (keyPage) {
                     KeyPage.LETTERS -> {
-                        // Baris 1: Q-P dengan angka kecil 1-0 di pojok kanan atas (tahan untuk angka)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -313,7 +305,6 @@ fun KeyboardPanelView(
 
                         Spacer(modifier = Modifier.height(7.dp))
 
-                        // Baris 2: A-L dengan indentasi kiri & kanan ala Gboard
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -338,7 +329,6 @@ fun KeyboardPanelView(
 
                         Spacer(modifier = Modifier.height(7.dp))
 
-                        // Baris 3: Shift + Z-M + Backspace
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -489,7 +479,6 @@ fun KeyboardPanelView(
 
                 Spacer(modifier = Modifier.height(7.dp))
 
-                // Baris Bawah Gboard: [?123] [,] [☺] [ Indonesia ] [.] [ ↵ ]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -551,7 +540,6 @@ fun KeyboardPanelView(
                         }
                     )
 
-                    // Tombol Enter pil biru khas Gboard
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -574,9 +562,6 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // MENU FITUR (SAAT TOMBOL ⊞ DITEKAN)
-            // =========================================================================
             PanelScreen.MENU -> {
                 Column(
                     modifier = Modifier
@@ -639,9 +624,6 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // TOMBOL (!) KANAN ATAS: INFORMASI APLIKASI & HAK CIPTA PIIZX
-            // =========================================================================
             PanelScreen.INFO_LICENSE -> {
                 Column(
                     modifier = Modifier
@@ -691,9 +673,6 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // PAPAN KLIP DISEMPURNAKAN (PIN, HAPUS, SALIN ULANG, TEMPLE LANGSUNG)
-            // =========================================================================
             PanelScreen.CLIPBOARD -> {
                 Column(
                     modifier = Modifier
@@ -729,7 +708,10 @@ fun KeyboardPanelView(
                         }
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(clipboardEntries, key = { it.text }) { entry ->
+                            items(
+                                items = clipboardEntries,
+                                key = { entry -> entry.text }
+                            ) { entry ->
                                 Surface(
                                     color = theme.keyBg,
                                     shape = RoundedCornerShape(10.dp),
@@ -763,6 +745,14 @@ fun KeyboardPanelView(
                                                 .padding(horizontal = 6.dp, vertical = 4.dp)
                                         )
                                         Text(
+                                            text = "Salin",
+                                            color = theme.subTextColor,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier
+                                                .clickable { onCopyToSystemClipboard(entry.text) }
+                                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                        )
+                                        Text(
                                             text = "✕",
                                             color = Color(0xFFF87171),
                                             fontSize = 12.sp,
@@ -778,18 +768,16 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // FITUR AI GROQ (TANPA LISENSI)
-            // =========================================================================
             PanelScreen.AI -> {
                 var prompt by remember { mutableStateOf("Rapikan kalimat ini agar lebih sopan") }
+                var selectedModel by remember { mutableStateOf("openai/gpt-oss-20b") }
                 var resultText by remember { mutableStateOf("") }
                 var isLoading by remember { mutableStateOf(false) }
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(230.dp)
+                        .height(235.dp)
                         .background(theme.surfaceBg, RoundedCornerShape(14.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -798,21 +786,21 @@ fun KeyboardPanelView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("Rapikan", "Terjemahkan EN", "Balas Singkat").forEach { preset ->
+                        listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b").forEach { m ->
+                            val isSelected = selectedModel == m
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(theme.keyBg)
-                                    .clickable {
-                                        prompt = when (preset) {
-                                            "Rapikan" -> "Perbaiki ejaan dan rapikan kalimat berikut"
-                                            "Terjemahkan EN" -> "Terjemahkan teks berikut ke bahasa Inggris natural"
-                                            else -> "Buatkan balasan singkat dan ramah untuk teks berikut"
-                                        }
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .background(if (isSelected) theme.accentBg else theme.keyBg)
+                                    .clickable { selectedModel = m }
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
-                                Text(preset, color = theme.textColor, fontSize = 11.sp)
+                                Text(
+                                    text = m.substringAfterLast("/"),
+                                    color = if (isSelected) theme.accentText else theme.textColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
                             }
                         }
                     }
@@ -831,13 +819,17 @@ fun KeyboardPanelView(
                             onClick = {
                                 isLoading = true
                                 resultText = "Menghubungi Groq AI..."
-                                onAiPrompt(prompt) { reply ->
+                                onAiPrompt(prompt, selectedModel) { reply ->
                                     resultText = reply
                                     isLoading = false
                                 }
                             }
                         ) {
-                            Text(if (isLoading) "Memproses..." else "Jalankan AI", color = theme.accentText, fontSize = 12.sp)
+                            Text(
+                                text = if (isLoading) "Memproses..." else "Jalankan AI",
+                                color = theme.accentText,
+                                fontSize = 12.sp
+                            )
                         }
 
                         if (resultText.isNotBlank() && !isLoading) {
@@ -854,15 +846,12 @@ fun KeyboardPanelView(
                         text = resultText,
                         color = theme.textColor,
                         fontSize = 12.sp,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // =========================================================================
-            // FITUR GOOGLE PANEL (WEBVIEW MINI DI DALAM KEYBOARD)
-            // =========================================================================
             PanelScreen.GOOGLE_PANEL -> {
                 var query by remember { mutableStateOf("") }
                 var targetUrl by remember { mutableStateOf("https://www.google.com") }
@@ -892,7 +881,7 @@ fun KeyboardPanelView(
                             onClick = {
                                 val q = query.trim()
                                 if (q.isNotEmpty()) {
-                                    targetUrl = "https://www.google.com/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}"
+                                    targetUrl = "https://www.google.com/search?q=${URLEncoder.encode(q, "UTF-8")}"
                                 }
                             }
                         ) {
@@ -917,9 +906,6 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // PANEL EMOJI CEPAT
-            // =========================================================================
             PanelScreen.EMOJI -> {
                 Column(
                     modifier = Modifier
@@ -963,9 +949,6 @@ fun KeyboardPanelView(
                 }
             }
 
-            // =========================================================================
-            // TEMA & PENGATURAN API
-            // =========================================================================
             PanelScreen.THEME -> {
                 Column(
                     modifier = Modifier
